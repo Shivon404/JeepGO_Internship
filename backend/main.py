@@ -41,12 +41,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Root endpoint
+
 @app.get("/")
 def read_root():
     return {"message": "Welcome to the JeepGo API! Backend is running successfully 🛺"}
 
-# 1. Live Database Endpoint for Routes
+
 @app.get("/api/routes")
 def get_routes(db: Session = Depends(get_db)):
     """Fetch all active jeepney routes from PostgreSQL."""
@@ -54,7 +54,7 @@ def get_routes(db: Session = Depends(get_db)):
     result = db.execute(query).mappings().all()
     return {"routes": [dict(row) for row in result]}
 
-# 2. Live Database Endpoint for Stops/Landmarks
+
 @app.get("/api/stops")
 def get_stops(db: Session = Depends(get_db)):
     """Fetch all landmarks/stops with their PostGIS spatial coordinates."""
@@ -71,7 +71,7 @@ def get_stops(db: Session = Depends(get_db)):
     result = db.execute(query).mappings().all()
     return {"stops": [dict(row) for row in result]}
 
-# 2.1. Endpoint: Ordered Stops for a Specific Route
+
 @app.get("/api/routes/{route_id}/stops")
 def get_route_stops(route_id: str, db: Session = Depends(get_db)):
     """Fetch ordered stops and spatial coordinates for a specific route."""
@@ -98,14 +98,14 @@ def get_route_stops(route_id: str, db: Session = Depends(get_db)):
         
     return {"route_id": route_id, "stops": [dict(row) for row in result]}
 
-# 3. Fare Calculation Request Schema
+
 class FareRequest(BaseModel):
     base_fare: float
     per_km_rate: float
     distance_km: float
-    discount_type: Optional[str] = "none"  # 'none', 'student', 'senior', 'pwd'
+    discount_type: Optional[str] = "none"  
 
-# 4. Fare Calculator Endpoint
+
 @app.post("/api/fare-calc")
 def calculate_fare(data: FareRequest):
     """
@@ -113,7 +113,8 @@ def calculate_fare(data: FareRequest):
     for students, seniors, and PWDs if applicable.
     """
     try:
-        raw_fare = data.base_fare + (data.per_km_rate * data.distance_km)
+        extra_km = max(0, math.ceil(data.distance_km - 4))
+        raw_fare = data.base_fare + (data.per_km_rate * extra_km)
         final_fare = raw_fare
         discount_applied = 0.0
 
@@ -131,7 +132,7 @@ def calculate_fare(data: FareRequest):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-# 5. Direct Route Search Endpoint (PostGIS Nearest Stop Query)
+
 @app.get("/api/routes/direct")
 def search_direct_routes(
     start_lat: float = Query(...),
@@ -166,7 +167,7 @@ def search_direct_routes(
             WHERE c.fs <> c.fd
         )
         SELECT route_id, route_name, base_fare, per_km_rate,
-               (fd > fs) AS forward,
+               (fd > fs) AS forward, fs, fd,
                ROUND(walk_start_m::numeric) AS walk_start_m,
                ROUND(walk_end_m::numeric) AS walk_end_m,
                ROUND((ST_Length(ride::geography) / 1000)::numeric, 2) AS distance_km,
@@ -182,10 +183,18 @@ def search_direct_routes(
     out = []
     for row in rows:
         d = dict(row)
+        fs, fd = d.pop("fs"), d.pop("fd")
         gj = json.loads(d.pop("geojson"))
         if gj.get("type") != "LineString":
             continue
-        d["coords"] = [[p[1], p[0]] for p in gj["coordinates"]]  # Leaflet/Google want [lat, lng]
+        d["coords"] = [[p[1], p[0]] for p in gj["coordinates"]]
+        d["direction"] = None
+        # Draw the ride on the directional line that runs the rider's way.
+        dleg = directional_leg(db, d["route_id"], fs, fd)
+        if dleg:
+            d["coords"] = dleg["coords"]
+            d["distance_km"] = round(dleg["km"], 2)
+            d["direction"] = dleg["direction"]
         out.append(d)
     return {"direct_routes": out}
 
@@ -308,18 +317,18 @@ def search_transfer_routes(
         })
     return {"itineraries": out}
 
-# ==========================================
-# GRAPH-BASED MULTI-RIDE PLANNER ENDPOINT
-# ==========================================
 
-RIDE_MIN_PER_KM = 5.0   # about 12 km/h average in city traffic
+
+
+
+RIDE_MIN_PER_KM = 5.0   
 WALK_M_PER_MIN = 80.0
-WAIT_MIN = 5.0          # waiting for each jeepney
-MIN_RIDE_KM = 0.2       # ignore pointless hops
+WAIT_MIN = 5.0          
+MIN_RIDE_KM = 0.2       
 MAX_POPS = 150000
 _graph = None
 
-def haversine_m(a, b):  # a, b are (lat, lng)
+def haversine_m(a, b):  
     R = 6371000.0
     p1, p2 = math.radians(a[0]), math.radians(b[0])
     dl = math.radians(b[1] - a[1])
@@ -424,23 +433,23 @@ def plan_search(g, start_acc, dest_acc, max_transfers, max_results):
         f_here = nodes[rid][i]
         length = routes[rid]["len"]
         rode_enough = abs(f_here - board_f) * length >= MIN_RIDE_KM
-        # reached the destination on this route
+        
         if rid in dest_acc and f_here == r5(dest_acc[rid][0]) and rode_enough:
             push(cost + dest_acc[rid][1] / WALK_M_PER_MIN, rid, i, board_f,
                  done + ((rid, board_f, f_here),), fin=1)
-        # keep riding to the neighbouring nodes
+        
         for j in (i - 1, i + 1):
             if 0 <= j < len(nodes[rid]):
                 step = abs(nodes[rid][j] - f_here) * length * RIDE_MIN_PER_KM
                 push(cost + step, rid, j, board_f, done)
-        # get off and walk to another route
+        
         if len(seq) - 1 < max_transfers and rode_enough:
             for b, fb, walk_m in xfers.get((rid, f_here), ()):
                 if b in seq or b not in index or fb not in index[b]:
                     continue
                 push(cost + walk_m / WALK_M_PER_MIN + WAIT_MIN, b, index[b][fb], fb,
                      done + ((rid, board_f, f_here),))
-    # one itinerary per route sequence, then drop trips that contain a shorter trip's routes
+    print(f"plan_search (max_transfers={max_transfers}): {pops} states explored, {len(results)} finished trips")
     uniq, seqs = [], []
     for cost, done in results:
         seq = tuple(d[0] for d in done)
@@ -453,6 +462,99 @@ def plan_search(g, start_acc, dest_acc, max_transfers, max_results):
         if not any(set(o) < s for o in seqs if set(o) != s):
             kept.append((cost, done))
     return kept[:max_results]
+
+# ---------------------------------------------------------------------------
+# Directional lines
+#
+# routes.geom holds ONE line per route, so by itself it can only draw a ride
+# along that one road, whichever way you travel. route_geometry_versions holds
+# the real outbound / inbound lines (written by load_routes.py). The planner
+# still searches on routes.geom, then draws each ride on the directional line
+# that goes the way the rider travels. Routes without directional lines keep
+# the old behaviour.
+# ---------------------------------------------------------------------------
+DIR_MIN_FRAC = 0.0005   # ignore a "ride" shorter than this fraction of the line
+
+
+def pick_direction(rows):
+    """
+    rows: dicts with geometry_id, direction, lb, la, snap_m, where lb/la are the
+    boarding / alighting positions (0..1) along that directional line.
+    Returns (row, segments) with segments = [(lo, hi), ...] to draw in order,
+    or None when no directional line fits the ride.
+    """
+    best = None
+    for r in rows:
+        lb, la = float(r["lb"]), float(r["la"])
+        if r["direction"] == "loop":
+            # A loop can only be ridden forward, wrapping past the start if needed.
+            span = (la - lb) % 1.0
+            segs = [(lb, la)] if la > lb else [(lb, 1.0), (0.0, la)]
+        else:
+            span = la - lb
+            segs = [(lb, la)]
+        if span < DIR_MIN_FRAC:
+            continue
+        key = float(r["snap_m"])          # prefer the line that fits the points best
+        if best is None or key < best[0]:
+            best = (key, r, segs)
+    return (best[1], best[2]) if best else None
+
+
+def directional_leg(db, rid, f_on, f_off):
+    """
+    Draw the ride from position f_on to f_off (fractions along routes.geom) on
+    the directional line that runs the same way. Returns
+    {"coords": [[lat, lng], ...], "km": float, "direction": str} or None.
+    """
+    try:
+        rows = db.execute(text("""
+            SELECT geometry_id, direction,
+                   ST_LineLocatePoint(vg, bp) AS lb,
+                   ST_LineLocatePoint(vg, ap) AS la,
+                   ST_Distance(vg::geography, bp::geography)
+                     + ST_Distance(vg::geography, ap::geography) AS snap_m
+            FROM (
+                SELECT v.geometry_id, v.direction, v.geom::geometry AS vg,
+                       ST_LineInterpolatePoint(r.geom::geometry, :f_on) AS bp,
+                       ST_LineInterpolatePoint(r.geom::geometry, :f_off) AS ap
+                FROM route_geometry_versions v
+                JOIN routes r ON r.route_id = v.route_id
+                WHERE v.route_id = :rid AND v.is_active
+                  AND v.variant = 'main'
+                  AND v.direction IN ('outbound', 'inbound', 'loop')
+                  AND r.geom IS NOT NULL
+            ) q
+        """), {"rid": rid, "f_on": f_on, "f_off": f_off}).mappings().all()
+    except ProgrammingError:
+        db.rollback()      # table or variant column missing: use routes.geom
+        return None
+
+    picked = pick_direction([dict(r) for r in rows])
+    if not picked:
+        return None
+    row, segs = picked
+
+    coords = []
+    for lo, hi in segs:
+        part = db.execute(text("""
+            SELECT ST_AsGeoJSON(ST_LineSubstring(geom::geometry, :lo, :hi)) AS line
+            FROM route_geometry_versions WHERE geometry_id = CAST(:gid AS uuid)
+        """), {"gid": str(row["geometry_id"]), "lo": lo, "hi": hi}).mappings().first()
+        if not part or not part["line"]:
+            return None
+        gj = json.loads(part["line"])
+        if gj.get("type") != "LineString":
+            return None
+        pts = [[p[1], p[0]] for p in gj["coordinates"]]
+        coords.extend(pts[1:] if coords and pts else pts)
+
+    if len(coords) < 2:
+        return None
+    km = sum(haversine_m(tuple(coords[i]), tuple(coords[i + 1]))
+             for i in range(len(coords) - 1)) / 1000.0
+    return {"coords": coords, "km": km, "direction": row["direction"]}
+
 
 @app.get("/api/routes/plan")
 def plan_trip(
@@ -476,7 +578,13 @@ def plan_trip(
         s_acc = {k: v for k, v in access_points(db, start_lat, start_lng, radius).items() if k in routes}
         d_acc = {k: v for k, v in access_points(db, dest_lat, dest_lng, radius).items() if k in routes}
         if s_acc and d_acc:
-            found = plan_search(g, s_acc, d_acc, max_transfers, max_results)
+            # Fewest rides first: try direct, then 1 transfer, then 2, then 3.
+            # The first round that finds anything wins, so a transfer is only shown
+            # when no single jeepney can do the trip.
+            for n_transfers in range(0, max_transfers + 1):
+                found = plan_search(g, s_acc, d_acc, n_transfers, max_results)
+                if found:
+                    break
         if found:
             break
     dbg = None
@@ -489,6 +597,8 @@ def plan_trip(
             """), {"lat": lat, "lng": lng}).mappings().all()
             return {r["route_id"]: round(r["d"]) for r in rows}
         dbg = {
+                        "start_position_on_route": {k: round(v[0], 3) for k, v in s_acc.items()},
+            "dest_position_on_route": {k: round(v[0], 3) for k, v in d_acc.items()},
             "active_routes_loaded": len(routes),
             "radius_last_tried": radius,
             "start_routes_m": {k: round(v[1]) for k, v in s_acc.items()},
@@ -508,6 +618,22 @@ def plan_trip(
     for cost, done in found:
         legs = []
         for rid, f_on, f_off in done:
+            # Prefer the directional line that runs the way the rider travels.
+            dleg = directional_leg(db, rid, f_on, f_off)
+            if dleg:
+                coords = dleg["coords"]
+                legs.append({
+                    "route_id": rid, "route_name": routes[rid]["name"],
+                    "base_fare": routes[rid]["base"], "per_km_rate": routes[rid]["per"],
+                    "distance_km": round(dleg["km"], 2),
+                    "direction": dleg["direction"],
+                    "coords": coords,
+                    "board": {"lat": coords[0][0], "lng": coords[0][1]},
+                    "alight": {"lat": coords[-1][0], "lng": coords[-1][1]},
+                })
+                continue
+
+            # No directional line for this route: old behaviour (routes.geom)
             row = db.execute(leg_sql, {"rid": rid, "lo": min(f_on, f_off), "hi": max(f_on, f_off),
                                        "f_on": f_on, "f_off": f_off}).mappings().first()
             gj = json.loads(row["line"])
@@ -521,6 +647,7 @@ def plan_trip(
                 "route_id": rid, "route_name": routes[rid]["name"],
                 "base_fare": routes[rid]["base"], "per_km_rate": routes[rid]["per"],
                 "distance_km": round(abs(f_off - f_on) * routes[rid]["len"], 2),
+                "direction": None,
                 "coords": coords,
                 "board": {"lat": row["on_lat"], "lng": row["on_lng"]},
                 "alight": {"lat": row["off_lat"], "lng": row["off_lng"]},
@@ -546,7 +673,7 @@ def plan_trip(
         fallback = {
             "near_start": nearest_route(db, start_lat, start_lng),
             "near_dest": nearest_route(db, dest_lat, dest_lng),
-            "walk_direct_m": round(direct_m * 1.3),  # rough allowance for streets not being straight
+            "walk_direct_m": round(direct_m * 1.3),  
         }
     return {"itineraries": itineraries, "fallback": fallback, "debug": dbg}
 
@@ -649,11 +776,12 @@ def routes_near_pin(
     radius_meters: float = Query(500.0, ge=50, le=3000),
     db: Session = Depends(get_db),
 ):
-    """Every active route whose line passes within radius_meters of a dropped pin, clipped to the circle."""
+    """Every active route that passes within radius_meters of a dropped pin, with its full length."""
     rows = db.execute(text("""
         SELECT r.route_id, r.route_name, r.base_fare,
                ST_Distance(r.geom, p.pt) AS dist_m,
-               ST_AsGeoJSON(ST_Intersection(r.geom::geometry, ST_Buffer(p.pt, :radius)::geometry)) AS clip
+               -- Whole line, thinned to about 2 m detail and 5 decimals (about 1 m) so the response stays small
+               ST_AsGeoJSON(ST_Simplify(r.geom::geometry, 0.00002), 5) AS full_line
         FROM routes r,
              (SELECT ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography AS pt) p
         WHERE r.status = 'active' AND r.geom IS NOT NULL
@@ -661,12 +789,11 @@ def routes_near_pin(
         ORDER BY dist_m
         LIMIT 40
     """), {"lat": lat, "lng": lng, "radius": radius_meters}).mappings().all()
-
     routes = []
     for r in rows:
         lines = []
-        if r["clip"]:
-            for part in raw_lines(json.loads(r["clip"])):
+        if r["full_line"]:
+            for part in raw_lines(json.loads(r["full_line"])):
                 if len(part) > 1:
                     lines.append([[p[1], p[0]] for p in part])  # the map wants [lat, lng]
         routes.append({
@@ -680,7 +807,7 @@ def routes_near_pin(
 
 
 
-    # ---------------- Accounts and saved trips ----------------
+    
 
 JWT_SECRET = os.getenv("JWT_SECRET")
 if not JWT_SECRET:
@@ -702,12 +829,12 @@ def verify_password(password: str, stored: str) -> bool:
     try:
         _, rounds, salt_hex, digest_hex = stored.split("$")
         digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(rounds))
-        return hmac.compare_digest(digest.hex(), digest_hex)  # constant-time comparison
+        return hmac.compare_digest(digest.hex(), digest_hex)  
     except Exception:
         return False
 
 
-# Used when the email doesn't exist, so a wrong email and a wrong password take the same time to answer
+
 DUMMY_HASH = hash_password("not-a-real-password")
 
 
@@ -796,7 +923,7 @@ def login(body: LoginBody, db: Session = Depends(get_db)):
     stored = row["password_hash"] if row and row["password_hash"] else DUMMY_HASH
     ok = verify_password(body.password, stored)
     if not row or not row["password_hash"] or not ok:
-        # One message for both cases, so it doesn't reveal which emails have accounts
+        
         raise HTTPException(401, "Incorrect email or password.")
     return {"token": make_token(str(row["user_id"])), "user": public_user(row)}
 
@@ -851,4 +978,83 @@ def delete_bookmark(trip_id: str, user=Depends(current_user), db: Session = Depe
     db.commit()
     if res.rowcount == 0:
         raise HTTPException(404, "Bookmark not found.")
+    return {"deleted": True}
+
+
+class TripHistoryBody(BaseModel):
+    start: PlaceBody
+    dest: PlaceBody
+    route_code: str
+    route_name: Optional[str] = None
+    km: Optional[float] = None
+    fare: Optional[float] = None
+    planned_minutes: Optional[int] = None
+    actual_minutes: Optional[int] = None
+    started_at: datetime
+    ended_at: datetime
+
+
+@app.post("/api/trip-history")
+def add_trip_history(body: TripHistoryBody, user=Depends(current_user), db: Session = Depends(get_db)):
+    for p in (body.start, body.dest):
+        if not (-90 <= p.lat <= 90 and -180 <= p.lng <= 180) or not p.name.strip():
+            raise HTTPException(400, "That trip has an invalid place.")
+    if body.ended_at < body.started_at:
+        raise HTTPException(400, "The trip ends before it starts.")
+    code = body.route_code.strip()[:60]
+    if not code:
+        raise HTTPException(400, "Missing route code.")
+    
+    db.execute(text("""
+        DELETE FROM trip_history WHERE user_id = :u AND history_id IN (
+            SELECT history_id FROM trip_history WHERE user_id = :u
+            ORDER BY ended_at DESC OFFSET 199
+        )
+    """), {"u": user["id"]})
+    row = db.execute(text("""
+        INSERT INTO trip_history (user_id, route_code, route_name, start_name, start_lat, start_lng,
+                                  dest_name, dest_lat, dest_lng, km, fare, planned_minutes, actual_minutes,
+                                  started_at, ended_at)
+        VALUES (:u, :code, :rname, :sn, :sla, :sln, :dn, :dla, :dln, :km, :fare, :pm, :am, :sa, :ea)
+        ON CONFLICT (user_id, started_at) DO NOTHING
+        RETURNING history_id
+    """), {"u": user["id"], "code": code, "rname": (body.route_name or "")[:200] or None,
+           "sn": body.start.name.strip()[:200], "sla": body.start.lat, "sln": body.start.lng,
+           "dn": body.dest.name.strip()[:200], "dla": body.dest.lat, "dln": body.dest.lng,
+           "km": body.km, "fare": body.fare, "pm": body.planned_minutes, "am": body.actual_minutes,
+           "sa": body.started_at, "ea": body.ended_at}).first()
+    db.commit()
+    return {"saved": row is not None, "already_saved": row is None}
+
+
+@app.get("/api/trip-history")
+def list_trip_history(limit: int = 50, user=Depends(current_user), db: Session = Depends(get_db)):
+    limit = max(1, min(limit, 200))
+    rows = db.execute(text("""
+        SELECT history_id, route_code, route_name, start_name, start_lat, start_lng,
+               dest_name, dest_lat, dest_lng, km, fare, planned_minutes, actual_minutes, started_at, ended_at
+        FROM trip_history WHERE user_id = :u ORDER BY ended_at DESC LIMIT :lim
+    """), {"u": user["id"], "lim": limit}).mappings().all()
+    return {"trips": [{
+        "id": str(r["history_id"]), "route_code": r["route_code"], "route_name": r["route_name"],
+        "start": {"name": r["start_name"], "lat": r["start_lat"], "lng": r["start_lng"]},
+        "dest": {"name": r["dest_name"], "lat": r["dest_lat"], "lng": r["dest_lng"]},
+        "km": float(r["km"]) if r["km"] is not None else None,
+        "fare": float(r["fare"]) if r["fare"] is not None else None,
+        "planned_minutes": r["planned_minutes"], "actual_minutes": r["actual_minutes"],
+        "started_at": r["started_at"].isoformat(), "ended_at": r["ended_at"].isoformat(),
+    } for r in rows]}
+
+
+@app.delete("/api/trip-history/{history_id}")
+def delete_trip_history(history_id: str, user=Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        uuid.UUID(history_id)
+    except ValueError:
+        raise HTTPException(404, "Trip not found.")
+    res = db.execute(text("DELETE FROM trip_history WHERE history_id = :h AND user_id = :u"),
+                     {"h": history_id, "u": user["id"]})
+    db.commit()
+    if res.rowcount == 0:
+        raise HTTPException(404, "Trip not found.")
     return {"deleted": True}

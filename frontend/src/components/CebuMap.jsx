@@ -4,7 +4,7 @@ import { StyleSheet, View, Text } from 'react-native';
 export default function CebuMap() {
   return (
     <View style={styles.container}>
-      {/* Temporary Web Map Wrapper simulating the Cebu Map View */}
+      
       <iframe
         title="Cebu Map"
         width="100%"
@@ -15,9 +15,9 @@ export default function CebuMap() {
         src="https://www.google.com/maps/embed/v1/view?key=YOUR_API_KEY&center=10.3157,123.8854&zoom=14"
       ></iframe>
       
-      {/* Fallback overlay label if API key isn't plugged in yet */}
+      
       <View style={styles.badge}>
-        <Text style={styles.badgeText}>📍 Centered on Cebu City</Text>
+        <Text style={styles.badgeText}>&#x1F4CD; Centered on Cebu City</Text>
       </View>
     </View>
   );

@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:8000/api';
+import { API_BASE } from '../config';
 
 export async function fetchDirectRoutes(startLat, startLng, destLat, destLng, radius = 500) {
   try {
@@ -23,7 +23,7 @@ export async function fetchRouteStops(routeId) {
     }
     const data = await response.json();
     const stopsList = data.stops || data || [];
-    // Map database landmarks into [latitude, longitude] pairs for the map canvas polyline
+    
     return stopsList.map(stop => [
       parseFloat(stop.latitude || stop.lat),
       parseFloat(stop.longitude || stop.lng)
@@ -43,7 +43,7 @@ export async function fetchRouteGeometry(routeId, boardOrder, alightOrder) {
     
     if (!res.ok) throw new Error(`status ${res.status}`);
     const data = await res.json();
-    return data.coords; // already [lat, lng] pairs
+    return data.coords; 
   } catch (e) {
     console.warn('No geometry, falling back to stops:', e);
     return null;

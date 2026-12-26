@@ -42,7 +42,7 @@ export default function AuthModal({ mode, onSwitch, onClose, onLogin, onSignup }
   const [successMsg, setSuccessMsg] = useState('');
   const [error, setError] = useState('');
 
-  // Pop-up scale & fade animation
+  
   const scaleAnim = useRef(new Animated.Value(0.85)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -76,7 +76,7 @@ export default function AuthModal({ mode, onSwitch, onClose, onLogin, onSignup }
       if (isSignup) {
         setSuccessMsg('Creating your account...');
         await Promise.all([onSignup(name.trim(), cleanEmail, password), sleep(800)]);
-        setSuccessMsg('Signup successful! Welcome aboard 🎉');
+        setSuccessMsg('Signup successful! Welcome aboard \uD83C\uDF89');
         await sleep(700);
       } else {
         await Promise.all([onLogin(cleanEmail, password), sleep(600)]);
@@ -91,7 +91,7 @@ export default function AuthModal({ mode, onSwitch, onClose, onLogin, onSignup }
   return (
     <Modal transparent animationType="fade" visible onRequestClose={() => { if (!busy) onClose(); }}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        {/* Dark backdrop */}
+        
         <Pressable
           onPress={() => { if (!busy) onClose(); }}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(32, 33, 36, 0.55)' }}

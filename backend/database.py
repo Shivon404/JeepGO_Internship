@@ -2,7 +2,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-# Local password-free connection to your Postgres.app instance
+
 DATABASE_URL = "postgresql+psycopg2://siobhanleonor@localhost:5433/jeepgo_db"
 
 engine = create_engine(DATABASE_URL)
