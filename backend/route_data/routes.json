@@ -1,0 +1,27 @@
+[
+  {
+    "route_id": "13C", "route_name": "Talamban - Banilad - Ayala - Colon",
+    "base_fare": 13, "per_km_rate": 1.8,
+    "waypoints": ["Gaisano Grand Mall Talamban",
+                  [10.35365, 123.91433], [10.341139, 123.911894], [10.330185, 123.909599],
+                  [10.324268, 123.906363], [10.31912, 123.90535],
+                  "Hotel Elizabeth Cebu", "Camp Sotero Cabahug Cebu City",
+                  "Colonnade Supermarket Colon Cebu"]
+  },
+  {
+    "route_id": "62B", "route_name": "Pit-os - Ayala - Carbon",
+    "base_fare": 13, "per_km_rate": 1.8,
+    "waypoints": ["Pit-os, Cebu City",
+                  [10.35365, 123.91433], [10.341139, 123.911894], [10.330185, 123.909599],
+                  [10.324268, 123.906363], [10.31912, 123.90535],
+                  "Asilo de la Milagrosa Cebu", "Colon Obelisk", "Carbon Public Market"]
+  },
+  {
+    "route_id": "62C", "route_name": "Pit-os - Banilad - Ayala - Carbon",
+    "base_fare": 13, "per_km_rate": 1.8,
+    "waypoints": ["Pit-os, Cebu City",
+                  [10.35365, 123.91433], [10.341139, 123.911894], [10.330185, 123.909599],
+                  [10.324268, 123.906363], [10.31912, 123.90535],
+                  "Ramos Public Market Cebu", "Colon Obelisk", "Carbon Public Market"]
+  }
+]
