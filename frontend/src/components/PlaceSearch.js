@@ -9,13 +9,13 @@ export default function PlaceSearch({ icon: Icon, color, label, place, onSelect,
   const [results, setResults] = useState([]);
   const [error, setError] = useState(null);
 
-  // keep the box in sync when the parent changes the place (swap, map tap)
+  
   useEffect(() => {
     setText(place?.name || '');
     setResults([]);
   }, [place]);
 
-  // debounced search while typing
+  
   useEffect(() => {
     if (!text || text === (place?.name || '')) return;
     const ctrl = new AbortController();

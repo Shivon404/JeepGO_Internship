@@ -1,101 +1,193 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, Pressable, Animated } from 'react-native';
-import { Layers, ChevronDown } from 'lucide-react-native';
+import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
+import { Layers, ChevronRight } from 'lucide-react-native';
 import { C } from '../theme';
 
-export default function MapLegend() {
-  const [collapsed, setCollapsed] = useState(false);
-  const animController = useRef(new Animated.Value(1)).current;
+const HEADER_H = 42;
+const CONTENT_H = 112; 
+
+export default function MapLegend({ top = 65, defaultCollapsed = true }) {
+  const { width: screenW } = useWindowDimensions();
+  const mobile = screenW < 900;
+
+  
+  const phoneOpenWidth = 164;
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const animController = useRef(new Animated.Value(defaultCollapsed ? 0 : 1)).current;
 
   const toggleCollapse = () => {
+    if (!mobile) return; 
     const toValue = collapsed ? 1 : 0;
     setCollapsed(!collapsed);
     Animated.timing(animController, {
       toValue,
-      duration: 220,
+      duration: 250,
       useNativeDriver: false,
     }).start();
   };
 
-  // Height interpolated precisely for 3 items (Jeepney Route, Walking Path, Traffic)
-  const heightAnim = animController.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 108],
-  });
+  const mobileWidthAnim = animController.interpolate({ inputRange: [0, 1], outputRange: [HEADER_H, phoneOpenWidth] });
+  const mobileHeightAnim = animController.interpolate({ inputRange: [0, 1], outputRange: [HEADER_H, HEADER_H + CONTENT_H] });
 
   const opacityAnim = animController.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1],
+    inputRange: [0, 0.4, 1],
+    outputRange: [0, 0, 1],
   });
 
   const chevronRotation = animController.interpolate({
     inputRange: [0, 1],
-    outputRange: ['180deg', '0deg'],
+    outputRange: ['0deg', '180deg'],
   });
 
+  
+  if (!mobile) {
+    return (
+      <View style={{
+        position: 'absolute',
+        bottom: 20,
+        left: 12,
+        width: 185,
+        backgroundColor: C.creamLight,
+        borderRadius: 14,
+        borderWidth: 1.5,
+        borderColor: C.creamDeep,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 6,
+        elevation: 5,
+        overflow: 'hidden',
+        zIndex: 15,
+      }}>
+        
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          height: HEADER_H,
+          paddingHorizontal: 8,
+          gap: 6,
+        }}>
+          <View style={{
+            width: 30,
+            height: 30,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: C.cream,
+            borderRadius: 8,
+          }}>
+            <Layers size={16} color={C.brown} />
+          </View>
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, fontWeight: '800', color: C.ink }}>
+            Map Legend
+          </Text>
+        </View>
+
+        
+        <View style={{ paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4, gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 16, height: 4, backgroundColor: '#3B7A57', borderRadius: 2 }} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Jeepney Route</Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 16, height: 2, borderWidth: 1, borderColor: '#1A73E8', borderStyle: 'dashed' }} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Walking Path</Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 16, height: 4, backgroundColor: '#D69E2E', borderRadius: 2 }} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Slow Traffic</Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 16, height: 4, backgroundColor: '#A31621', borderRadius: 2 }} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Heavy Traffic</Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  
   return (
-    <View style={{
+    <Animated.View style={{
       position: 'absolute',
-      bottom: 24,
-      left: 16,
+      top: top,
+      left: 12,
       backgroundColor: C.creamLight,
-      borderRadius: 18,
-      borderWidth: 1,
+      borderRadius: HEADER_H / 2,
+      borderWidth: 1.5,
       borderColor: C.creamDeep,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.12,
       shadowRadius: 6,
-      elevation: 4,
+      elevation: 5,
       overflow: 'hidden',
-      width: 200,
-      zIndex: 20,
+      width: mobileWidthAnim,
+      height: mobileHeightAnim,
+      zIndex: 15,
     }}>
-      {/* Header / Toggle */}
-      <Pressable
-        onPress={toggleCollapse}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-          backgroundColor: C.cream,
-          borderBottomWidth: collapsed ? 0 : 1,
-          borderBottomColor: C.creamDeep,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: HEADER_H }}>
+        
+        <Pressable
+          onPress={toggleCollapse}
+          accessibilityLabel={collapsed ? 'Open map legend' : 'Close map legend'}
+          style={{
+            width: HEADER_H,
+            height: HEADER_H,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: C.cream,
+            borderRadius: HEADER_H / 2,
+          }}
+        >
           <Layers size={18} color={C.brown} />
-          <Text style={{ fontSize: 14, fontWeight: '800', color: C.ink }}>Map Legend</Text>
-        </View>
-        <Animated.View style={{ transform: [{ rotate: chevronRotation }] }}>
-          <ChevronDown size={18} color={C.brown} />
+        </Pressable>
+
+        
+        <Animated.View style={{ flex: 1, opacity: opacityAnim }} pointerEvents={collapsed ? 'none' : 'auto'}>
+          <Pressable
+            onPress={toggleCollapse}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingRight: 10,
+              paddingLeft: 8,
+              height: HEADER_H,
+            }}
+          >
+            <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '800', color: C.ink }}>Map Legend</Text>
+            <Animated.View style={{ transform: [{ rotate: chevronRotation }] }}>
+              <ChevronRight size={16} color={C.brown} />
+            </Animated.View>
+          </Pressable>
         </Animated.View>
-      </Pressable>
+      </View>
 
-      {/* Animated Content */}
-      <Animated.View style={{ height: heightAnim, opacity: opacityAnim, overflow: 'hidden' }}>
-        <View style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 12 }}>
-          {/* Active Jeepney Route */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 20, height: 4, backgroundColor: '#3B7A57', borderRadius: 2 }} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>Jeepney Route</Text>
-          </View>
+      
+      <Animated.View style={{ opacity: opacityAnim, paddingHorizontal: 12, paddingBottom: 12, paddingTop: 6, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 18, height: 4, backgroundColor: '#3B7A57', borderRadius: 2 }} />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Jeepney Route</Text>
+        </View>
 
-          {/* Walking Path */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 20, height: 2, borderWidth: 1, borderColor: '#1A73E8', borderStyle: 'dashed' }} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>Walking Path</Text>
-          </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 18, height: 2, borderWidth: 1, borderColor: '#1A73E8', borderStyle: 'dashed' }} />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Walking Path</Text>
+        </View>
 
-          {/* Traffic Congestion */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <View style={{ width: 20, height: 4, backgroundColor: C.red, borderRadius: 2 }} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: C.ink }}>Traffic / Congestion</Text>
-          </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 18, height: 4, backgroundColor: '#D69E2E', borderRadius: 2 }} />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Slow Traffic</Text>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 18, height: 4, backgroundColor: '#A31621', borderRadius: 2 }} />
+          <Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>Heavy Traffic</Text>
         </View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }

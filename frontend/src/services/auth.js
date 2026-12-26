@@ -1,6 +1,6 @@
-const API_BASE = 'http://localhost:8000/api';
+import { API_BASE } from '../config';
 const TOKEN_KEY = 'jeepgo_token';
-let memoryToken = null; // fallback when the browser blocks localStorage
+let memoryToken = null; 
 
 export const getToken = () => {
   try { if (typeof localStorage !== 'undefined') return localStorage.getItem(TOKEN_KEY) || memoryToken; } catch (e) {}
@@ -15,7 +15,7 @@ export const clearToken = () => {
   try { if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY); } catch (e) {}
 };
 
-// One place that talks to the backend: adds the token, and turns every failure into a readable message
+
 async function call(path, { method = 'GET', body, token } = {}) {
   let res;
   try {
@@ -53,11 +53,27 @@ export async function saveBookmark({ start, dest }) {
       method: 'POST', token: getToken(), body: { start: placeBody(start), dest: placeBody(dest) },
     });
   } catch (e) {
-    if (e.status === 401) clearToken(); // the saved login is no longer valid
+    if (e.status === 401) clearToken(); 
     throw e;
   }
 }
 
-// Ready for the Bookmark tab
+
 export const listBookmarks = async () => (await call('/bookmarks', { token: getToken() })).bookmarks;
 export const deleteBookmark = (id) => call(`/bookmarks/${id}`, { method: 'DELETE', token: getToken() });
+
+
+const tripBody = (r) => ({
+  start: { name: r.start.name, lat: r.start.lat, lng: r.start.lng },
+  dest: { name: r.dest.name, lat: r.dest.lat, lng: r.dest.lng },
+  route_code: r.route_code, route_name: r.route_name || null,
+  km: r.km ?? null, fare: r.fare ?? null,
+  planned_minutes: r.planned_minutes ?? null, actual_minutes: r.actual_minutes ?? null,
+  started_at: r.started_at, ended_at: r.ended_at,
+});
+
+
+export const saveTripHistory = (record) =>
+  call('/trip-history', { method: 'POST', token: getToken(), body: tripBody(record) });
+export const listTripHistory = async () => (await call('/trip-history', { token: getToken() })).trips;
+export const deleteTripHistory = (id) => call(`/trip-history/${id}`, { method: 'DELETE', token: getToken() });

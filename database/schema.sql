@@ -1,4 +1,4 @@
--- 1. Turn on PostGIS (crucial for map coordinates!)
+
 CREATE EXTENSION IF NOT EXISTS postgis;
 
 
@@ -16,7 +16,7 @@ CREATE TABLE routes (
 
 CREATE INDEX IF NOT EXISTS routes_geom_idx ON routes USING GIST (geom);
 
--- 3. Landmarks & Stops Table (Stores terminals, malls, and stops with GPS points)
+
 CREATE TABLE landmarks (
     landmark_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     landmark_name VARCHAR(150) NOT NULL,
@@ -26,7 +26,7 @@ CREATE TABLE landmarks (
     created_at TIMESTAMP DEFAULT NOW()
 );
 
--- 4. Route Stop Sequence (Connects stops to specific routes in order)
+
 CREATE TABLE route_landmarks (
     sequence_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     route_id VARCHAR(20) REFERENCES routes(route_id),
@@ -36,16 +36,16 @@ CREATE TABLE route_landmarks (
     UNIQUE(route_id, stop_order)
 );
 
--- 5. Users Table
+
 CREATE TABLE users (
     user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) UNIQUE NOT NULL,
     full_name VARCHAR(100) NOT NULL,
-    discount_type VARCHAR(20) DEFAULT 'none', -- none, student, senior, pwd
+    discount_type VARCHAR(20) DEFAULT 'none', 
     created_at TIMESTAMP DEFAULT NOW()
 );
 
--- 6. User Bookmarks Table
+
 CREATE TABLE user_bookmarks (
     bookmark_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES users(user_id),

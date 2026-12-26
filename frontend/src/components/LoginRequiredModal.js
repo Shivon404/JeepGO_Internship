@@ -1,15 +1,33 @@
-import React, { useEffect } from 'react';
-import { Modal, View, Text, Pressable, Platform } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Modal, View, Text, Pressable, Platform, Animated } from 'react-native';
 import { Bookmark, X } from 'lucide-react-native';
 import { C } from '../theme';
 
 export default function LoginRequiredModal({ onLogin, onSignup, onClose }) {
+  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
+    
+    Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 80,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
     if (Platform.OS !== 'web') return undefined;
     const h = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [onClose]);
+  }, [onClose, scaleAnim, opacityAnim]);
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
@@ -19,9 +37,17 @@ export default function LoginRequiredModal({ onLogin, onSignup, onClose }) {
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(32, 33, 36, 0.55)' }}
         />
 
-        <View style={{
-          width: '100%', maxWidth: 380, backgroundColor: '#ffffff', borderRadius: 24, padding: 28,
-          alignItems: 'center', gap: 14, boxShadow: '0 30px 80px rgba(0, 0, 0, 0.35)',
+        <Animated.View style={{
+          width: '100%',
+          maxWidth: 380,
+          backgroundColor: '#ffffff',
+          borderRadius: 24,
+          padding: 28,
+          alignItems: 'center',
+          gap: 14,
+          boxShadow: '0 30px 80px rgba(0, 0, 0, 0.35)',
+          transform: [{ scale: scaleAnim }],
+          opacity: opacityAnim,
         }}>
           <Pressable onPress={onClose} accessibilityLabel="Close" hitSlop={10} style={{ position: 'absolute', top: 16, right: 16 }}>
             <X size={20} color={C.brown} />
@@ -56,7 +82,7 @@ export default function LoginRequiredModal({ onLogin, onSignup, onClose }) {
               <Text style={{ color: C.brown, fontWeight: '700', fontSize: 13 }}>Maybe later</Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

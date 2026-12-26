@@ -23,7 +23,7 @@ def geocode(name):
         "countrycodes": "ph", "viewbox": "123.70,10.55,124.10,10.05", "bounded": 1,
     }
     res = requests.get(NOMINATIM, params=params, headers=HEADERS, timeout=30).json()
-    time.sleep(1.1)  # Nominatim allows 1 request per second
+    time.sleep(1.1)  
     cache[name] = [float(res[0]["lat"]), float(res[0]["lon"])] if res else None
     CACHE.write_text(json.dumps(cache, indent=2, ensure_ascii=False))
     return cache[name]

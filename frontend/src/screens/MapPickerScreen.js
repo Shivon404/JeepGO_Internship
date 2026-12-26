@@ -8,7 +8,7 @@ import { LANDMARKS, SAVED } from '../landmarks';
 import { searchPlaces, searchNearby, reverseGeocode } from '../services/places';
 import { C } from '../theme';
 
-// Step 1: pin the destination ("Where to"). Step 2: pin the start. Then go to the dashboard.
+
 export default function MapPickerScreen({ onBack, onDone }) {
   const { width } = useWindowDimensions();
   const map = useRef(null);
@@ -22,7 +22,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  // Spring animation for the center pin when step changes
+  
   const pinScale = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -38,18 +38,18 @@ export default function MapPickerScreen({ onBack, onDone }) {
   const onMove = useCallback((m) => setCenter({ lat: m.lat, lng: m.lng }), []);
   const isDest = step === 'dest';
 
-  // "Near the pin": refresh whenever the map stops moving
+  
   useEffect(() => {
     if (query || showSaved) return;
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try { setNearby(await searchNearby(center.lat, center.lng, ctrl.signal)); }
-      catch (e) { /* keep the previous list */ }
+      catch (e) { }
     }, 400);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [center, query, showSaved]);
 
-  // Typed search
+  
   useEffect(() => {
     if (!query.trim()) { setResults([]); return; }
     const ctrl = new AbortController();
@@ -60,7 +60,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [query]);
 
-  // Saved places are still the hardcoded list for now (replace with user_bookmarks later)
+  
   const saved = LANDMARKS.filter((l) => SAVED.includes(l.name));
   const list = query ? results : showSaved ? saved : nearby;
 
@@ -71,7 +71,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
     setConfirming(true);
     const resolvedName = await reverseGeocode(center.lat, center.lng);
     
-    // Fallback to clean coordinate label if no geocode name is found or if it hits generic terms
+    
     const name = resolvedName && resolvedName !== 'Pinned location' 
       ? resolvedName 
       : `Location (${center.lat.toFixed(4)}, ${center.lng.toFixed(4)})`;
@@ -90,7 +90,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
     <View style={{ flex: 1, backgroundColor: C.cream }}>
       <MapCanvas ref={map} onMove={onMove} />
 
-      {/* Larger Animated Center Pin Overlay */}
+      
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={{
           position: 'absolute',
@@ -127,7 +127,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
         </Animated.View>
       </View>
 
-      {/* Top bar: back + search */}
+      
       <View style={{ position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Pressable onPress={back} accessibilityLabel="Back" style={{ width: 44, height: 44, borderRadius: 22,
           backgroundColor: C.creamLight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.creamDeep }}>
@@ -139,7 +139,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
             backgroundColor: C.creamLight, borderWidth: 2, borderColor: C.creamDeep, outlineStyle: 'none' }} />
       </View>
 
-      {/* Bookmarks toggle */}
+      
       <Pressable onPress={() => setShowSaved((s) => !s)} accessibilityLabel="Saved places"
         style={{ position: 'absolute', right: 16, bottom: 24, width: 52, height: 52, borderRadius: 14,
           backgroundColor: showSaved ? C.green : C.creamLight, alignItems: 'center', justifyContent: 'center',
@@ -147,7 +147,7 @@ export default function MapPickerScreen({ onBack, onDone }) {
         <Bookmark size={22} color={showSaved ? C.cream : C.ink} />
       </Pressable>
 
-      {/* Suggestions + confirm */}
+      
       <View style={{ position: 'absolute', left: 16, bottom: 24, width: Math.min(380, width - 32), backgroundColor: C.creamLight,
         borderRadius: 20, padding: 12, borderWidth: 1, borderColor: C.creamDeep }}>
         <Text style={{ fontSize: 11, fontWeight: '700', color: C.brown, paddingHorizontal: 8, paddingBottom: 4 }}>

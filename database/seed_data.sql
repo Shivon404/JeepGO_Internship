@@ -1,6 +1,6 @@
--- Clean up existing sample data safely
+
 TRUNCATE TABLE user_bookmarks, route_landmarks, landmarks, routes, users RESTART IDENTITY CASCADE;
--- Insert Authentic Cebu Jeepney Routes (sourced from Cebu Jeepneys directory)
+
 INSERT INTO routes (route_id, route_name, first_trip_time, last_trip_time, base_fare, per_km_rate, status) VALUES
 ('04L', 'Lahug - Ayala - SM City', '05:00:00', '22:00:00', 13.00, 2.20, 'active'),
 ('13C', 'Talamban - Banilad - Colon', '05:00:00', '23:00:00', 13.00, 2.20, 'active'),
@@ -8,7 +8,7 @@ INSERT INTO routes (route_id, route_name, first_trip_time, last_trip_time, base_
 ('62B', 'Pit-os - Lahug - Colon', '05:00:00', '22:30:00', 13.00, 2.20, 'active'),
 ('62C', 'Pit-os - Carbon via Lahug', '05:00:00', '22:00:00', 13.00, 2.20, 'active');
 
--- Insert Common Cebu Landmarks with PostGIS Coordinates (Longitude, Latitude)
+
 INSERT INTO landmarks (landmark_id, landmark_name, category, location, is_popular) VALUES
 ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'USC Talamban Campus', 'university', ST_SetSRID(ST_MakePoint(123.913833, 10.351833), 4326), true),
 ('b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 'Cebu IT Park Terminal', 'terminal', ST_SetSRID(ST_MakePoint(123.9063, 10.3292), 4326), true),
@@ -17,25 +17,25 @@ INSERT INTO landmarks (landmark_id, landmark_name, category, location, is_popula
 ('e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55', 'SM City Cebu Terminal', 'terminal', ST_SetSRID(ST_MakePoint(123.9180, 10.3117), 4326), true),
 ('f0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77', 'Pit-os Terminal', 'terminal', ST_SetSRID(ST_MakePoint(123.9285, 10.3712), 4326), true);
 
--- Insert Route-Landmark Sequence connecting stops to the routes
+
 INSERT INTO route_landmarks (route_id, landmark_id, stop_order, distance_from_origin) VALUES
--- 13C Route sequence
-('13C', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 1, 0.00), -- USC TC (Origin)
-('13C', 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 2, 3.50), -- IT Park
-('13C', 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', 3, 5.20), -- Ayala
-('13C', 'd0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44', 4, 8.10), -- Colon
 
--- 04L Route sequence
-('04L', 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 1, 0.00), -- IT Park
-('04L', 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', 2, 1.80), -- Ayala
-('04L', 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55', 3, 4.30), -- SM City
+('13C', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 1, 0.00), 
+('13C', 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 2, 3.50), 
+('13C', 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', 3, 5.20), 
+('13C', 'd0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44', 4, 8.10), 
 
--- 62B Route sequence
-('62B', 'f0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77', 1, 0.00), -- Pit-os
-('62B', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 2, 2.10), -- USC TC
-('62B', 'd0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44', 3, 10.50); -- Colon
 
--- Insert Sample User & Bookmark
+('04L', 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 1, 0.00), 
+('04L', 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', 2, 1.80), 
+('04L', 'e0eebc99-9c0b-4ef8-bb6d-6bb9bd380a55', 3, 4.30), 
+
+
+('62B', 'f0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77', 1, 0.00), 
+('62B', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 2, 2.10), 
+('62B', 'd0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44', 3, 10.50); 
+
+
 INSERT INTO users (user_id, email, full_name, discount_type) VALUES
 ('f0eebc99-9c0b-4ef8-bb6d-6bb9bd380a66', 'student@usc.edu.ph', 'Juan Dela Cruz', 'student');
 

@@ -12,8 +12,7 @@ BASE = "https://cebujeepneys.weebly.com/"
 HEADERS = {"User-Agent": "JeepGo-internship-demo/1.0 (siobhanleonor13@gmail.com)"}
 ROUTE_DIR = Path(__file__).parent / "route_data"
 OUT = ROUTE_DIR / "routes_draft.json"
-CURATED = ROUTE_DIR / "routes.json"
-CODE = re.compile(r"^(mi-)?\d{2}[a-z]?$")  # 01k, 13c, 15, mi-01a ...
+CODE = re.compile(r"^(mi-)?\d{2,3}[a-z\-]*$", re.I)
 SEP = re.compile(r"\s+[-–—>→]+\s+")
 TAGS = ["td", "th", "p", "div", "span", "li"]
 
@@ -29,8 +28,8 @@ def route_slugs():
     slugs = []
     for a in soup.find_all("a", href=True):
         m = re.search(r"/?([a-z0-9\-]+)\.html$", a["href"])
-        if m and CODE.match(m.group(1)) and m.group(1) not in slugs:
-            slugs.append(m.group(1))
+        if m and CODE.match(m.group(1)) and m.group(1).lower() not in slugs:
+            slugs.append(m.group(1).lower())
     return slugs
 
 
@@ -40,7 +39,7 @@ def stop_lists(soup):
         t = el.get_text(" ", strip=True)
         if len(SEP.findall(t)) >= 4 and t.lower().count(" to ") <= 3 and t not in texts:
             texts.append(t)
-    # keep only the innermost blocks (drop wrappers that contain another candidate)
+    
     return [t for t in texts if not any(o != t and o in t for o in texts)]
 
 
@@ -49,16 +48,23 @@ def parse(slug):
     if not lists:
         return None
     stops = []
-    for s in SEP.split(lists[0]):  # first list = the direction named first on the page
+    for s in SEP.split(lists[0]):  
         s = re.sub(r"^from\s+", "", s.strip(" .*"), flags=re.I)
         if s and (not stops or stops[-1].lower() != s.lower()):
             stops.append(s)
-    if stops and " to " in stops[0].lower():  # title text stuck to the first stop
+    if stops and " to " in stops[0].lower():  
         stops = stops[1:]
     if len(stops) < 3:
         return None
-    return {"route_id": slug.upper(), "route_name": f"{stops[0]} - {stops[-1]}"[:100],
-            "base_fare": 13, "per_km_rate": 1.8, "stops": stops}
+    
+    route_name = f"{stops[0]} - {stops[-1]}"[:100]
+    return {
+        "route_id": slug.upper(), 
+        "route_name": route_name,
+        "base_fare": 13, 
+        "per_km_rate": 1.8, 
+        "stops": stops
+    }
 
 
 def debug(slug):
@@ -70,17 +76,13 @@ def debug(slug):
         print(f"[{len(t)} chars] {t[:350]}\n")
 
 
-if len(sys.argv) > 1:  # python scrape_weebly.py 13b 04l
+if len(sys.argv) > 1:  
     for slug in sys.argv[1:]:
         debug(slug)
     sys.exit()
 
-curated_ids = {r["route_id"] for r in json.loads(CURATED.read_text())} if CURATED.exists() else set()
 routes, unparsed = [], []
 for slug in route_slugs():
-    if slug.upper() in curated_ids:
-        print("skip (hand-tuned)", slug.upper())
-        continue
     try:
         r = parse(slug)
     except Exception as e:

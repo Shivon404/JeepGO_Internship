@@ -1,7 +1,7 @@
--- Passwords are stored as a salted hash, never as plain text
+
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
 
--- A saved trip: a start and destination with their coordinates
+
 CREATE TABLE IF NOT EXISTS saved_trips (
     trip_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id    UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -13,5 +13,5 @@ CREATE TABLE IF NOT EXISTS saved_trips (
     dest_lat   DOUBLE PRECISION NOT NULL,
     dest_lng   DOUBLE PRECISION NOT NULL,
     created_at TIMESTAMP DEFAULT NOW(),
-    UNIQUE (user_id, start_lat, start_lng, dest_lat, dest_lng)  -- the same trip can't be saved twice
+    UNIQUE (user_id, start_lat, start_lng, dest_lat, dest_lng)  
 );

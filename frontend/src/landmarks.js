@@ -1,4 +1,3 @@
-// Exact coordinates synced with database/seed_data.sql
 export const LANDMARKS = [
   { name: 'USC Talamban Campus', zone: 'Talamban', lat: 10.3542, lng: 123.9123 },
   { name: 'Cebu IT Park Terminal', zone: 'Lahug', lat: 10.3292, lng: 123.9063 },
@@ -8,7 +7,7 @@ export const LANDMARKS = [
   { name: 'Pit-os Terminal', zone: 'Pit-os', lat: 10.3712, lng: 123.9285 },
 ];
 
-export const SAVED = ['Pit-os Terminal', 'USC Talamban Campus', 'Cebu IT Park Terminal']; // Home, Campus, Work
+export const SAVED = ['Pit-os Terminal', 'USC Talamban Campus', 'Cebu IT Park Terminal'];
 
 const rad = (d) => (d * Math.PI) / 180;
 export const km = (a, b) => {

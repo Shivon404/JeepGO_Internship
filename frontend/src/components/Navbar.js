@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable, Platform, StatusBar, useWindowDimensions } from 'react-native';
 import { LogOut, ChevronDown } from 'lucide-react-native';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { C } from '../theme';
 
 export default function Navbar({ scrolled, onLogin, onSignup }) {
+  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : Platform.OS === 'ios' ? 44 : 0;
+  const { width } = useWindowDimensions();
+  const isNarrow = width < 400;
+
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -13,41 +17,48 @@ export default function Navbar({ scrolled, onLogin, onSignup }) {
     <View style={{
       position: 'absolute', top: 0, left: 0, right: 0, zIndex: 50,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      paddingHorizontal: 28, paddingVertical: 16,
+      paddingHorizontal: isNarrow ? 16 : 28, 
+      paddingTop: topInset + 16, 
+      paddingBottom: 16,
       backgroundColor: scrolled ? 'rgba(255, 255, 255, 0.92)' : 'transparent',
       borderBottomWidth: scrolled ? 1 : 0,
       borderBottomColor: C.creamDeep,
       ...(scrolled && Platform.OS === 'web' ? { backdropFilter: 'blur(8px)' } : {}),
     }}>
-      <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Logo size={36} />
-        <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>
+      <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: isNarrow ? 6 : 10 }}>
+        <Logo size={isNarrow ? 30 : 36} />
+        <Text style={{ fontSize: isNarrow ? 18 : 22, fontWeight: '800', color: C.ink }}>
           Jeep<Text style={{ color: C.red }}>GO</Text>
         </Text>
       </Pressable>
 
-      {/* Right-side Auth section */}
+      
       {!user ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: isNarrow ? 8 : 12 }}>
           <Pressable
             onPress={onLogin}
             style={({ hovered }) => ({
-              paddingHorizontal: 20, paddingVertical: 10, borderRadius: 99,
-              borderWidth: 1.5, borderColor: C.ink,
+              paddingHorizontal: isNarrow ? 14 : 20, 
+              paddingVertical: 8, 
+              borderRadius: 99,
+              borderWidth: 1.5, 
+              borderColor: C.ink,
               backgroundColor: hovered ? C.creamDeep : 'transparent',
             })}
           >
-            <Text style={{ fontWeight: '800', color: C.ink, fontSize: 14 }}>Log In</Text>
+            <Text style={{ fontWeight: '800', color: C.ink, fontSize: isNarrow ? 12 : 14 }}>Log In</Text>
           </Pressable>
 
           <Pressable
             onPress={onSignup}
             style={({ hovered }) => ({
-              paddingHorizontal: 20, paddingVertical: 10, borderRadius: 99,
+              paddingHorizontal: isNarrow ? 14 : 20, 
+              paddingVertical: 8, 
+              borderRadius: 99,
               backgroundColor: hovered ? '#85101a' : C.red,
             })}
           >
-            <Text style={{ fontWeight: '800', color: C.cream, fontSize: 14 }}>Sign Up</Text>
+            <Text style={{ fontWeight: '800', color: C.cream, fontSize: isNarrow ? 12 : 14 }}>Sign Up</Text>
           </Pressable>
         </View>
       ) : (
@@ -56,7 +67,7 @@ export default function Navbar({ scrolled, onLogin, onSignup }) {
             onPress={() => setMenuOpen((o) => !o)}
             style={({ hovered }) => ({
               flexDirection: 'row', alignItems: 'center', gap: 8,
-              paddingHorizontal: 16, paddingVertical: 8, borderRadius: 99,
+              paddingHorizontal: isNarrow ? 12 : 16, paddingVertical: 8, borderRadius: 99,
               backgroundColor: hovered ? C.creamDeep : C.cream,
               borderWidth: 1, borderColor: C.creamDeep,
             })}
@@ -66,9 +77,11 @@ export default function Navbar({ scrolled, onLogin, onSignup }) {
                 {(user.full_name || 'U').charAt(0).toUpperCase()}
               </Text>
             </View>
-            <Text style={{ fontWeight: '800', color: C.ink, fontSize: 14 }}>
-              Hello, {user.full_name ? user.full_name.split(' ')[0] : 'User'}
-            </Text>
+            {!isNarrow && (
+              <Text style={{ fontWeight: '800', color: C.ink, fontSize: 14 }}>
+                Hello, {user.full_name ? user.full_name.split(' ')[0] : 'User'}
+              </Text>
+            )}
             <ChevronDown size={14} color={C.brown} />
           </Pressable>
 

@@ -2,10 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, Animated, Easing, Platform, Image } from 'react-native';
 import { C } from '../theme';
 
-// Custom loading jeepney image asset
+
 const LOADING_LOGO = require('../../assets/Loading_logo.png');
 
-// Logo "drives" back and forth with speed lines behind it while the route loads.
+
 export default function LoadingOverlay({ message = 'Finding the best route...' }) {
   const x = useRef(new Animated.Value(0)).current;
 
@@ -40,14 +40,14 @@ export default function LoadingOverlay({ message = 'Finding the best route...' }
       }}
     >
       <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, drive]}>
-        {/* Custom Loading Jeepney Image */}
+        
         <Image
           source={LOADING_LOGO}
           style={{ width: 100, height: 48 }}
           resizeMode="contain"
         />
 
-        {/* Speed stripes moved to the RIGHT side behind the jeepney */}
+        
         <View style={{ gap: 6 }}>
           {[C.red, C.marigold, C.green].map((c, i) => (
             <View

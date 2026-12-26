@@ -17,6 +17,7 @@ const toPlace = (p) => ({
   address: p.formattedAddress,
   lat: p.location.latitude,
   lng: p.location.longitude,
+  googlePlace: true, 
 });
 
 const dedupe = (list) => {
@@ -29,7 +30,7 @@ const dedupe = (list) => {
   });
 };
 
-// ---- If Google refuses (quota, key problems), use the free search for 10 minutes ----
+
 let googleBlockedUntil = 0;
 const googleOk = () => Date.now() >= googleBlockedUntil;
 function blockGoogle(why) {
@@ -37,11 +38,10 @@ function blockGoogle(why) {
   googleBlockedUntil = Date.now() + 10 * 60 * 1000;
 }
 
-// ---- Photon: free search built on OpenStreetMap data ----
-async function photonSearch(query, signal) {
+async function photonSearch(query, signal, location = CEBU) {
   const url = 'https://photon.komoot.io/api/?limit=5&lang=en'
     + `&q=${encodeURIComponent(query)}`
-    + '&lat=10.3157&lon=123.8854'
+    + `&lat=${location.latitude}&lon=${location.longitude}`
     + `&bbox=${BOX.west},${BOX.south},${BOX.east},${BOX.north}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Photon search failed: ${res.status}`);
@@ -60,7 +60,7 @@ async function photonSearch(query, signal) {
   });
 }
 
-// ---- Street addresses and house numbers (Google Geocoding API) ----
+
 export async function geocodeAddress(query, signal) {
   const url = 'https://maps.googleapis.com/maps/api/geocode/json'
     + `?address=${encodeURIComponent(`${query}, Cebu, Philippines`)}`
@@ -85,7 +85,7 @@ export async function geocodeAddress(query, signal) {
     });
 }
 
-// ---- Google Places Autocomplete (New): suggestions while typing. No coordinates yet. ----
+
 async function googleAutocomplete(query, signal) {
   const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
     method: 'POST',
@@ -119,7 +119,7 @@ async function googleAutocomplete(query, signal) {
     });
 }
 
-// Suggestions for the start / destination boxes
+
 const suggestCache = new Map();
 
 export async function suggestPlaces(query, signal) {
@@ -140,7 +140,7 @@ export async function suggestPlaces(query, signal) {
           ? geocodeAddress(q, signal).catch((e) => { if (e.name === 'AbortError') throw e; return []; })
           : Promise.resolve([]),
       ]);
-      // "1013 something" starts with a number, so address matches go first
+      
       list = dedupe(/^\d/.test(q) ? [...addr, ...typed] : [...typed, ...addr]).slice(0, 6);
     } catch (e) {
       if (e.name === 'AbortError') throw e;
@@ -152,7 +152,6 @@ export async function suggestPlaces(query, signal) {
   return list;
 }
 
-// Turn a chosen suggestion into { name, lat, lng }
 export async function resolvePlace(item) {
   if (item.lat != null && item.lng != null) return { name: item.name, lat: item.lat, lng: item.lng };
   try {
@@ -167,17 +166,23 @@ export async function resolvePlace(item) {
   return found[0] ? { name: item.name, lat: found[0].lat, lng: found[0].lng } : null;
 }
 
-// ---- Text Search: finds a place by name and returns its coordinates in one call ----
+
 const searchCache = new Map();
 
-export async function searchPlaces(query, signal) {
+export async function searchPlaces(query, signal, location) {
   const q = (query || '').trim().toLowerCase();
   if (q.length < 3) return [];
-  if (searchCache.has(q)) return searchCache.get(q);
+  const center = location
+    && Number.isFinite(location.lat)
+    && Number.isFinite(location.lng)
+    ? { latitude: location.lat, longitude: location.lng }
+    : CEBU;
+  const cacheKey = `${q}|${center.latitude.toFixed(4)},${center.longitude.toFixed(4)}`;
+  if (searchCache.has(cacheKey)) return searchCache.get(cacheKey);
 
   let places;
   if (!googleOk()) {
-    places = await photonSearch(query, signal);
+    places = await photonSearch(query, signal, center);
   } else {
     let addr = [];
     if (/\d/.test(q)) {
@@ -190,7 +195,7 @@ export async function searchPlaces(query, signal) {
       headers,
       body: JSON.stringify({
         textQuery: query,
-        locationBias: { circle: { center: CEBU, radius: 20000 } },
+        locationBias: { circle: { center, radius: 20000 } },
         regionCode: 'PH',
         maxResultCount: 5,
       }),
@@ -200,14 +205,14 @@ export async function searchPlaces(query, signal) {
       places = dedupe([...addr, ...(data.places || []).map(toPlace)]);
     } else {
       blockGoogle(res.status);
-      places = dedupe([...addr, ...(await photonSearch(query, signal))]);
+      places = dedupe([...addr, ...(await photonSearch(query, signal, center))]);
     }
   }
-  searchCache.set(q, places);
+  searchCache.set(cacheKey, places);
   return places;
 }
 
-// Closest places to a point (powers "Near the pin")
+
 export async function searchNearby(lat, lng, signal) {
   const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
     method: 'POST',
@@ -224,7 +229,6 @@ export async function searchNearby(lat, lng, signal) {
   return (data.places || []).map(toPlace);
 }
 
-// Turns a tapped point into an address. Returns null if it fails.
 export async function reverseGeocode(lat, lng) {
   try {
     const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${KEY}`);
@@ -235,7 +239,6 @@ export async function reverseGeocode(lat, lng) {
   }
 }
 
-// ---- Walking paths along real streets ----
 const walkCache = new Map();
 
 function decodePolyline(str) {
@@ -253,8 +256,6 @@ function decodePolyline(str) {
   return coords;
 }
 
-// Walking path as [[lat, lng], ...]. Returns null if it can't be fetched,
-// and the map then falls back to a straight dotted line.
 export async function walkingPath(from, to) {
   const key = [from.lat, from.lng, to.lat, to.lng].map((n) => n.toFixed(5)).join(',');
   if (walkCache.has(key)) return walkCache.get(key);
@@ -263,7 +264,7 @@ export async function walkingPath(from, to) {
     (to.lat - from.lat) * 110540,
     (to.lng - from.lng) * 111320 * Math.cos((from.lat * Math.PI) / 180)
   );
-  if (meters < 30) return null; // too short to bother
+  if (meters < 30) return null;
 
   let path = null;
   try {
@@ -283,7 +284,7 @@ export async function walkingPath(from, to) {
     if (!res.ok) throw new Error(`Routes API returned ${res.status}`);
     const data = await res.json();
     const enc = data.routes?.[0]?.polyline?.encodedPolyline;
-    // join the street path to the exact pins at both ends
+   
     if (enc) path = [[from.lat, from.lng], ...decodePolyline(enc), [to.lat, to.lng]];
   } catch (e) {
     console.warn('Walking path unavailable, using a straight line:', e.message);
